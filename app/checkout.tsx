@@ -1,11 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -20,144 +15,24 @@ import { useCarrito } from '@/context/CarritoContext';
 import { Typography, Spacing, Radius } from '@/constants/theme';
 
 export default function Checkout() {
-  const [loading, setLoading] = useState(false);
   const { carrito, totalPrecio, vaciarCarrito } = useCarrito();
 
-  const BACKEND_URL = 'https://50ee-187-249-110-232.ngrok-free.app';
-
   const subtotal = totalPrecio;
-  const envio = 15;
+  const envio = 0;
   const total = subtotal + envio;
 
   const clienteData = {
-    email: 'rumenhussen@gmail.com',
-    nombre: 'Jane Doe',
-    direccion: '3 Newbridge Court, Chino Hills, CA 91709, United States'
+    email: 'alexishh@gmail.com.com',
+    nombre: 'Alexis Huerta Hernandez',
+    direccion: '3 Potrero Viejo, Veracruz, CA 91709'
   };
 
-  useEffect(() => {
-    const subscription = Linking.addEventListener('url', handleDeepLink);
-    Linking.getInitialURL().then((url) => {
-      if (url) handleDeepLink({ url });
+  const handlePayment = () => {
+    vaciarCarrito();
+    router.replace({
+      pathname: '/successPay',
+      params: { message: 'Pago procesado exitosamente', total: total.toString() }
     });
-    return () => subscription.remove();
-  }, []);
-
-  const handleDeepLink = async ({ url }: { url: string }) => {
-    WebBrowser.dismissBrowser();
-    try {
-      let status = null;
-      if (url.includes('status=')) {
-        const match = url.match(/status=([^&]+)/);
-        if (match) status = match[1];
-      }
-
-      const isSuccess = url.includes('/congrats') || url.includes('success') || url.includes('approved') || status === 'approved';
-      const isFailure = url.includes('/failure') || url.includes('fail') || status === 'rejected';
-      const isPending = url.includes('/pending') || status === 'pending';
-
-      if (isSuccess) {
-        vaciarCarrito();
-        setTimeout(() => {
-          router.replace({
-            pathname: '/successPay',
-            params: { message: 'Pago procesado exitosamente', total: total.toString() }
-          });
-        }, 500);
-      } else if (isFailure) {
-        Alert.alert('Pago rechazado', 'No se pudo procesar tu pago.', [
-          { text: 'Reintentar', onPress: () => handlePayment() },
-          { text: 'Cancelar', style: 'cancel' }
-        ]);
-      } else if (isPending) {
-        Alert.alert('Pago pendiente', 'Tu pago está siendo procesado.', [
-          { text: 'Entendido', onPress: () => router.replace('/') }
-        ]);
-      }
-    } catch (error: any) {
-      console.error('Error procesando deep link:', error);
-    }
-  };
-
-  const handlePayment = async () => {
-    if (carrito.length === 0) {
-      Alert.alert('Carrito vacío', 'No hay productos para pagar');
-      return;
-    }
-    setLoading(true);
-    try {
-      const items = carrito.map(producto => ({
-        title: producto.nombreProducto,
-        description: producto.descripcion || 'Producto',
-        quantity: producto.cantidad,
-        unit_price: Number(producto.precio),
-        currency_id: 'MXN'
-      }));
-      items.push({
-        title: 'Costo de envío',
-        description: 'Envío a domicilio',
-        quantity: 1,
-        unit_price: envio,
-        currency_id: 'MXN'
-      });
-
-      const payload = {
-        items,
-        back_urls: {
-          success: 'abarrotess://checkout/successPay',
-          failure: 'abarrotess://checkout/paymentFailure',
-          pending: 'abarrotess://checkout/pending'
-        },
-        auto_return: 'approved',
-        metadata: { email: clienteData.email, nombre: clienteData.nombre, direccion: clienteData.direccion, subtotal, envio, total }
-      };
-
-      const response = await fetch(`${BACKEND_URL}/api/payments/create-preference`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'No se pudo crear la preferencia.');
-
-      const paymentUrl = data.init_point || data.sandbox_init_point;
-      if (!paymentUrl) throw new Error("El backend no devolvió la URL de pago.");
-
-      const result = await WebBrowser.openBrowserAsync(paymentUrl, {
-        showTitle: true,
-        toolbarColor: '#009EE3',
-      });
-
-      const pollInterval = setInterval(async () => {
-        try {
-          const response = await fetch(`${BACKEND_URL}/api/pagos/ultimo/${clienteData.email}`);
-          if (response.ok) {
-            const pago = await response.json();
-            clearInterval(pollInterval);
-            WebBrowser.dismissBrowser();
-            vaciarCarrito();
-            router.replace({ pathname: '/successPay', params: { recibo: JSON.stringify(pago) } });
-          }
-        } catch (error) {
-          console.log('Esperando pago...', error);
-        }
-      }, 3000);
-
-      setTimeout(() => clearInterval(pollInterval), 120000);
-
-      if (result.type === 'cancel') {
-        clearInterval(pollInterval);
-        Alert.alert('Pago cancelado', '¿Deseas intentar nuevamente?', [
-          { text: 'Sí', onPress: () => handlePayment() },
-          { text: 'No', style: 'cancel' }
-        ]);
-      }
-    } catch (error: any) {
-      Alert.alert('Error al procesar pago', error.message || 'No se pudo conectar con el servidor.');
-    } finally {
-      setLoading(false);
-    }
   };
 
   return (
@@ -168,6 +43,7 @@ export default function Checkout() {
         <View style={styles.headerContainer}>
           <Text style={styles.headerTitle}>Dirección de envío</Text>
         </View>
+
         {/* Dirección */}
         <View style={styles.section}>
           <View style={styles.card}>
@@ -189,7 +65,7 @@ export default function Checkout() {
           <View style={styles.card}>
             {carrito.map((producto) => (
               <View key={producto.productoId} style={localStyles.productoRow}>
-                <Image source={{ uri: producto.imagen }} style={localStyles.productoImage} />
+                <Image source={producto.imagen} style={localStyles.productoImage} resizeMode="contain" />
                 <View style={{ flex: 1 }}>
                   <Text style={{ ...Typography.styles.cardTitle }}>{producto.nombreProducto}</Text>
                   <Text style={{ ...Typography.styles.subtitle, color: "#8E8E93" }}>
@@ -244,7 +120,7 @@ export default function Checkout() {
                 <MaterialCommunityIcons name="map-marker-outline" size={20} color="#000" />
               </View>
               <View>
-                <Text style={styles2.value}>Marquez Hoyos, Veracruz, 12908</Text>
+                <Text style={styles2.value}>Potrero Viejo, Veracruz, 12908</Text>
               </View>
             </View>
 
@@ -276,22 +152,12 @@ export default function Checkout() {
 
         {/* Botón pagar */}
         <TouchableOpacity
-          style={[localStyles.payButton, loading && { opacity: 0.6 }]}
+          style={localStyles.payButton}
           onPress={handlePayment}
-          disabled={loading}
         >
           <View style={localStyles.payButtonContent}>
-            {loading ? (
-              <>
-                <ActivityIndicator color="#fff" size="small" />
-                <Text style={localStyles.payButtonText}>Procesando...</Text>
-              </>
-            ) : (
-              <>
-                <MaterialCommunityIcons name="credit-card-outline" size={22} color="#fff" />
-                <Text style={localStyles.payButtonText}>Pagar ${total.toFixed(2)}</Text>
-              </>
-            )}
+            <MaterialCommunityIcons name="credit-card-outline" size={22} color="#fff" />
+            <Text style={localStyles.payButtonText}>Pagar ${total.toFixed(2)}</Text>
           </View>
         </TouchableOpacity>
 

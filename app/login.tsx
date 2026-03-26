@@ -1,4 +1,4 @@
-import { router, useRouter } from "expo-router";
+import { router } from "expo-router";
 import React, { useState } from 'react';
 import {
   View,
@@ -10,159 +10,51 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
-  ActivityIndicator,
   Image
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather } from '@expo/vector-icons';
-
-// Tipos para la respuesta de la API
-interface LoginResponse {
-  mensaje: string;
-  cliente?: {
-    clienteId: string;
-    nombreUsuario: string;
-    correo: string;
-    contrasena: string;
-  };
-}
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [alertEmail, setAlertEmail] = useState('');
+  const [alertPassword, setAlertPassword] = useState('');
 
-  // Validación de email
-  const validateEmail = (email: string): { isValid: boolean; message?: string } => {
-    if (!email || email.trim() === '') {
-      return { isValid: false, message: "Debe ingresar su correo electrónico" };
-    }
+  const handleLogin = () => {
+    let hayError = false;
+    setAlertEmail('');
+    setAlertPassword('');
 
-    // Regex para validar formato de email
     const emailRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
-
-    if (!emailRegex.test(email)) {
-      return { isValid: false, message: "El formato del correo electrónico no es válido" };
+    if (!email.trim()) {
+      setAlertEmail('¡El correo es obligatorio');
+      hayError = true;
+    } else if (!emailRegex.test(email)) {
+      setAlertEmail('¡El correo ingresado no es válido');
+      hayError = true;
     }
 
-    return { isValid: true };
-  };
-
-  // Validación de contraseña
-  const validatePassword = (password: string): { isValid: boolean; message?: string } => {
-    if (!password || password.trim() === '') {
-      return { isValid: false, message: "Debe ingresar su contraseña" };
+    if (!password.trim()) {
+      setAlertPassword('¡La contraseña es obligatoria');
+      hayError = true;
     }
 
-    return { isValid: true };
-  };
+    if (hayError) return;
 
-  const validateLogin = () => {
-    // Validar email
-    const emailValidation = validateEmail(email);
-    if (!emailValidation.isValid) {
-      Alert.alert("Advertencia", emailValidation.message || "Correo inválido");
-      return false;
-    }
-
-    // Validar contraseña
-    const passwordValidation = validatePassword(password);
-    if (!passwordValidation.isValid) {
-      Alert.alert("Advertencia", passwordValidation.message || "Contraseña inválida");
-      return false;
-    }
-
-    return true;
-  };
-
-  // Función para guardar datos del usuario
-  // Función para guardar datos del usuario
-  const saveUserData = async (userData: LoginResponse) => {
-    try {
-      if (userData.cliente?.clienteId) {
-        await AsyncStorage.setItem('clienteId', userData.cliente.clienteId);
-        await AsyncStorage.setItem('nombreUsuario', userData.cliente.nombreUsuario);
-        await AsyncStorage.setItem('correo', userData.cliente.correo);
-        console.log('Datos del usuario guardados correctamente');
-      }
-    } catch (error) {
-      console.error('Error al guardar datos del usuario:', error);
-    }
-  };
-
-  const handleLogin = async () => {
-    // Validar formulario
-    const isValid = validateLogin();
-    if (!isValid) {
-      return;
-    }
-
-    setIsLoading(true);
-
-    try {
-      const response = await fetch('https://50ee-187-249-110-232.ngrok-free.app/api/loginCliente/loginCliente', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          correo: email,
-          contrasena: password
-        })
-      });
-
-      const data = await response.json();
-
-      // CORREGIDO: Verificar si la respuesta es exitosa
-      if (response.ok && data.mensaje) {
-        // Si la respuesta incluye datos del cliente, guardarlos
-        if (data.cliente) {
-          await saveUserData(data);
-          console.log(`¡Bienvenido ${data.cliente.nombreUsuario}!`);
-        } else {
-          // Si no hay datos del cliente (como en registro), solo guardar el email
-          await AsyncStorage.setItem('correo', email);
-          console.log('¡Bienvenido!');
-        }
-
-        // Mostrar mensaje de éxito
-        Alert.alert(
-          "¡Éxito!",
-          data.mensaje,
-          [
-            {
-              text: "Continuar",
-              onPress: () => router.replace("/(tabs)")
-            }
-          ]
-        );
-      } else {
-        throw new Error(data.mensaje || 'Error en la autenticación');
-      }
-
-    } catch (error) {
-      console.error('Error al iniciar sesión:', error);
-      Alert.alert(
-        "Error de autenticación",
-        "Usuario o contraseña incorrectos. Por favor, verifica tus credenciales."
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    router.replace("/(tabs)");
   };
 
   const handleRegister = () => {
     router.push("/registro");
   };
 
-  const handleFogetPassword = () => {
+  const handleForgotPassword = () => {
     router.push("/recuperarcontrasena");
   };
 
   const handleGoogleLogin = () => {
-    Alert.alert("Próximamente", "Inicio de sesión con Google estará disponible pronto");
+    router.replace("/(tabs)");
   };
 
   return (
@@ -172,6 +64,7 @@ export default function LoginScreen() {
         style={styles.keyboardView}
       >
         <ScrollView contentContainerStyle={styles.scrollContent}>
+
           {/* Título */}
           <View style={styles.header}>
             <Text style={styles.title}>¡Hola de nuevo!</Text>
@@ -184,35 +77,32 @@ export default function LoginScreen() {
           <View style={styles.inputContainer}>
             <Text style={styles.label}>Correo electrónico</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, alertEmail ? styles.inputError : null]}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(t) => { setEmail(t); if (t.trim()) setAlertEmail(''); }}
               placeholder="Correo electrónico"
               placeholderTextColor="#999"
               keyboardType="email-address"
               autoCapitalize="none"
-              editable={!isLoading}
             />
+            {alertEmail ? <Text style={styles.alerta}>{alertEmail}</Text> : null}
           </View>
 
           {/* Input de Contraseña */}
           <View style={styles.inputContainer}>
             <Text style={styles.label}>Contraseña</Text>
-            <View style={styles.passwordContainer}>
+            <View style={[styles.passwordContainer, alertPassword ? styles.inputError : null]}>
               <TextInput
                 style={styles.passwordInput}
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(t) => { setPassword(t); if (t.trim()) setAlertPassword(''); }}
                 placeholder="••••••••"
                 placeholderTextColor="#999"
                 secureTextEntry={!showPassword}
-                editable={!isLoading}
               />
-
               <TouchableOpacity
                 onPress={() => setShowPassword(!showPassword)}
                 style={styles.eyeIcon}
-                disabled={isLoading}
               >
                 <Feather
                   name={showPassword ? 'eye' : 'eye-off'}
@@ -221,10 +111,10 @@ export default function LoginScreen() {
                 />
               </TouchableOpacity>
             </View>
+            {alertPassword ? <Text style={styles.alerta}>{alertPassword}</Text> : null}
             <TouchableOpacity
               style={styles.forgotPassword}
-              onPress={handleFogetPassword}
-              disabled={isLoading}
+              onPress={handleForgotPassword}
             >
               <Text style={styles.forgotPasswordText}>
                 ¿Olvidaste tu contraseña?
@@ -232,24 +122,18 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Botón para iniciar sesión */}
+          {/* Botón iniciar sesión */}
           <TouchableOpacity
-            style={[styles.loginButton, isLoading && styles.loginButtonDisabled]}
+            style={styles.loginButton}
             onPress={handleLogin}
-            disabled={isLoading}
           >
-            {isLoading ? (
-              <ActivityIndicator color="#FFF" />
-            ) : (
-              <Text style={styles.loginButtonText}>Iniciar sesión</Text>
-            )}
+            <Text style={styles.loginButtonText}>Iniciar sesión</Text>
           </TouchableOpacity>
 
           {/* Botón de Google */}
           <TouchableOpacity
             style={styles.googleButton}
             onPress={handleGoogleLogin}
-            disabled={isLoading}
           >
             <Image
               source={require('../assets/images/google.png')}
@@ -260,16 +144,14 @@ export default function LoginScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Link para crear una cuenta */}
+          {/* Link para crear cuenta */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>¿No tienes una cuenta? </Text>
-            <TouchableOpacity
-              onPress={handleRegister}
-              disabled={isLoading}
-            >
+            <TouchableOpacity onPress={handleRegister}>
               <Text style={styles.registerText}>Regístrate gratis</Text>
             </TouchableOpacity>
           </View>
+
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -289,16 +171,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 40,
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    marginBottom: 20,
-  },
-  backIcon: {
-    fontSize: 32,
-    color: '#000',
-  },
   header: {
     marginBottom: 40,
   },
@@ -307,16 +179,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#000',
     marginBottom: 8,
-    textAlign: 'center'
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: 14,
     color: '#666',
     lineHeight: 20,
-    textAlign: 'center'
+    textAlign: 'center',
   },
   inputContainer: {
-    marginBottom: 24,
+    marginBottom: 20,
   },
   label: {
     fontSize: 14,
@@ -330,12 +202,26 @@ const styles = StyleSheet.create({
     padding: 16,
     fontSize: 15,
     color: '#000',
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  inputError: {
+    borderWidth: 1,
+    borderColor: '#E53E3E',
+  },
+  alerta: {
+    color: '#E53E3E',
+    fontSize: 12,
+    marginTop: 4,
+    marginLeft: 4,
   },
   passwordContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F5F5F5',
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   passwordInput: {
     flex: 1,
@@ -345,9 +231,6 @@ const styles = StyleSheet.create({
   },
   eyeIcon: {
     paddingHorizontal: 16,
-  },
-  eyeIconText: {
-    fontSize: 20,
   },
   forgotPassword: {
     alignSelf: 'flex-end',
@@ -364,9 +247,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 16,
     marginBottom: 20,
-  },
-  loginButtonDisabled: {
-    backgroundColor: '#A8CBEF',
   },
   loginButtonText: {
     color: '#FFF',

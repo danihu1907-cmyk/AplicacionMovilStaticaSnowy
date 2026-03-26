@@ -56,8 +56,9 @@ export default function Cart() {
               <View style={styles.cardTop}>
                 <View style={styles.productImageWrapper}>
                   <Image
-                    source={{ uri: producto.imagen }}
+                    source={producto.imagen}
                     style={styles.productImage}
+                    resizeMode="contain"
                   />
                 </View>
 

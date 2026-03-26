@@ -3,7 +3,7 @@ import React, { createContext, useContext, useState } from 'react';
 interface Producto {
   productoId: string;
   nombreProducto: string;
-  imagen: string;
+  imagen: any; // any para soportar require() de imágenes locales
   descripcion: string;
   precio: number;
   cantidad: number;
